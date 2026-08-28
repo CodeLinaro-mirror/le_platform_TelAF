@@ -1,0 +1,11 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# The entrypoint type must only be applied to the executable itself ('--').
+# Without the file type specifier restorecon also stamps
+# telaf_socketTlsTest_exec_t on the symlinks Legato creates for the executable,
+# and that type only exists in the app bundled socketTlsTest.pp - which the
+# supervisor installs *after* it has already had to stat() those symlinks.
+/legato/systems/current/appsWriteable/socketTlsTest/lib(/.*)?                   gen_context(system_u:object_r:telaf_lib_t,s0)
+/legato/systems/current/appsWriteable/socketTlsTest/bin/socketTlsTest    --     gen_context(system_u:object_r:telaf_socketTlsTest_exec_t,s0)
+/legato/apps/[^/]*/read-only/bin/socketTlsTest                          --     gen_context(system_u:object_r:telaf_socketTlsTest_exec_t,s0)

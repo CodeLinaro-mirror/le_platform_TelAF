@@ -98,6 +98,7 @@ apps:
 #if ${LE_CONFIG_ENABLE_PVM_LXC_RPC_LATENCY_TEST} = y
     $TELAF_ROOT/apps/rpc/pvm_lxc_test/rpcLatancyServerTest
 #endif
+    $TELAF_ROOT/framework/test/socketTlsTest/socketTlsTest.adef
 }
 
 interfaceSearch:

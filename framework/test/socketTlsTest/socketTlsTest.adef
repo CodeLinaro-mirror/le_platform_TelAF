@@ -1,0 +1,33 @@
+username: telaf
+start: manual
+sandboxed: false
+maxThreads: 600
+
+capability:
+{
+        CAP_WAKE_ALARM
+        CAP_NET_ADMIN
+#if ${LE_CONFIG_TEST_COVERAGE} = y
+        CAP_DAC_READ_SEARCH
+#endif
+        CAP_DAC_OVERRIDE
+}
+
+executables:
+{
+     socketTlsTest = (socketTlsComp)
+}
+
+processes:
+{
+    run:
+    {
+        (socketTlsTest)
+    }
+}
+
+// Add SELinux module
+// components:
+// {
+//    $TELAF_ROOT/security/selinux/sepolicy/test/socketTlsTest/component
+// }

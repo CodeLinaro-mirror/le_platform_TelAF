@@ -1,0 +1,54 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+policy_module(socketTlsTest, 1.0)
+
+gen_require(`
+  type unreserved_port_t;
+  type load_policy_t;
+  type setfiles_t;
+  type usb_dev_t;
+  type functionfs_t;
+  type telaf_overlay_t;
+  type semanage_store_t;
+  type semanage_trans_lock_t;
+')
+
+# --- socketTlsTest ---
+type telaf_socketTlsTest_exec_t;
+files_type(telaf_socketTlsTest_exec_t);
+type telaf_socketTlsTest_t;
+type telaf_socketTlsTest_data_t;
+files_type(telaf_socketTlsTest_data_t);
+
+allow telaf_socketTlsTest_t self:capability { dac_override net_admin };
+allow telaf_socketTlsTest_t self:capability2 { wake_alarm };
+
+init_telaf_app_domain(telaf_socketTlsTest_t, telaf_socketTlsTest_exec_t)
+telaf_manage_app_data_files(telaf_socketTlsTest_t, telaf_socketTlsTest_data_t)
+telaf_admin_manage_all_files_perms(telaf_socketTlsTest_exec_t)
+telaf_create_stream_sockets(telaf_socketTlsTest_t)
+telaf_bind_network_ports(telaf_socketTlsTest_t)
+# Outbound TCP connect to the TLS test server; not covered by
+# telaf_bind_network_ports().
+allow telaf_socketTlsTest_t unreserved_port_t:tcp_socket { name_connect };
+allow telaf_socketTlsTest_t self:netlink_route_socket rw_netlink_socket_perms;
+kernel_read_network_state(telaf_socketTlsTest_t)
+telaf_use_cert_files(telaf_socketTlsTest_t)
+# mmap the OpenSSL provider libotp_telsdk_provider.so (user_tmp_t).
+userdom_exec_user_tmp_files(telaf_socketTlsTest_t)
+
+# semanage_commit() in semodule_Install() forks load_policy, which walks
+# /etc/selinux as a non-root-readable tree.
+allow load_policy_t load_policy_t:capability { dac_read_search };
+
+# semodule_Restore() runs 'restorecon -R' over the app work dir, which contains
+# bind mounted device nodes. restorecon has no business relabelling those, so
+# silence the walk instead of granting setfiles_t access to them.
+dontaudit setfiles_t usb_dev_t:dir { search };
+dontaudit setfiles_t functionfs_t:filesystem { getattr };
+
+# supervisor (telaf_overlay_t) opens module files in the semanage store and
+# stats the transaction lock while installing this module.
+allow telaf_overlay_t semanage_store_t:file { open };
+allow telaf_overlay_t semanage_trans_lock_t:file { getattr };

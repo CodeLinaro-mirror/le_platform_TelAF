@@ -2468,10 +2468,10 @@ static le_result_t GetPowerSaveFilterMode()
 // Builds a PacketFilterConfig to exercise TCP/UDP power-save filtering. The protocol is mandatory
 // since taf_dcs.api conveys it purely by which TCP_*/UDP_* rule bit is set; which of the
 // SRC_PORT/SRC_RANGE/DEST_PORT/DEST_RANGE bits (for the chosen protocol) to set is left to the
-// user so any combination -- including ones expected to be rejected further down, such as a
-// *_RANGE bit with no matching *_PORT bit, or no bits at all -- can be exercised here. See
+// user so any combination expected to be rejected further down can be exercised here. See
 // PacketFilterRuleMask in taf_dcs.api for the exact combination rules. listType is fixed to
-// WHITELIST (the only supported list type) and is not prompted from the user.
+// WHITELIST (the only supported list type) and is not prompted from the user. At least one
+// TCP/UDP port rule must be selected before the service API is called.
 static le_result_t AddPowerSaveFilter()
 {
     int phoneID = 1;
@@ -2501,7 +2501,7 @@ static le_result_t AddPowerSaveFilter()
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
     }
 
-    std::cout << "Enter source port (-1 to leave the source port rule unset, 0 for any port):  ";
+    std::cout << "Enter source port (-1 to leave the source port rule unset):  ";
     std::cin.clear();
     std::cin >> srcPort;
     std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
@@ -2514,8 +2514,7 @@ static le_result_t AddPowerSaveFilter()
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
     }
 
-    std::cout << "Enter destination port (-1 to leave the destination port rule unset, 0 for any "
-                 "port):  ";
+    std::cout << "Enter destination port (-1 to leave the destination port rule unset):  ";
     std::cin.clear();
     std::cin >> dstPort;
     std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
@@ -2555,6 +2554,14 @@ static le_result_t AddPowerSaveFilter()
                                       : TAF_DCS_PACKET_FILTER_RULE_MASK_UDP_DEST_RANGE;
             config.destRange = static_cast<uint16_t>(dstRange);
         }
+    }
+
+    if (0 == config.ruleMask)
+    {
+        const char* errorMessage = "At least one TCP/UDP port rule must be set.";
+        LE_TEST_INFO("ERR: %s", errorMessage);
+        std::cerr << errorMessage << std::endl;
+        return LE_BAD_PARAMETER;
     }
 
     le_result_t result = taf_dcs_AddPowerSaveFilter(static_cast<uint8_t>(phoneID), &config);

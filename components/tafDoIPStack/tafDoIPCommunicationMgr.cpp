@@ -1068,6 +1068,11 @@ errOut:
         return TAF_DOIP_RESULT_HDR_ERROR;
     }
 
+    if (header.payloadType == TAF_DOIP_PAYLOAD_TYPE_HEADER_NEGATIVE_ACK)
+    {
+        return TAF_DOIP_RESULT_HDR_ERROR;
+    }
+
     // [DoIP-038],[DoIP-087]
     RespondHeaderNegativeACK(ipPtr, port, nackCode);
 

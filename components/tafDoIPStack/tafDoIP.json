@@ -38,9 +38,9 @@
             "server_certificate_path": "/data/diag/cert/server_cert.pem",
             "server_key":
             {
-                "type": "default",
-                "provider_name": "",
-                "provider_module_path": "",
+                "type": "openssl_provider",
+                "provider_name": "customer_qsee",
+                "provider_module_path": "/usr/lib/ossl-modules/libotp_telsdk_provider.so",
                 "key_reference_path": "/data/diag/cert/server_key.pem"
             },
             "client_ca_certificate_path": "/data/diag/cert/client_ca.pem"

@@ -581,6 +581,72 @@ static void PositionHandlerFunction
         LE_TEST_INFO("Failed! to get GPS time\n");
     }
 
+    //152a.Get GNSS System Time for GPS
+    {
+        uint32_t systemWeek = 0;
+        uint64_t systemTimeOfWeek = 0;
+        int64_t systemClkTimeBias = INT64_MAX;
+        uint64_t systemClkTimeBiasUnc = UINT64_MAX;
+
+        LE_TEST_INFO("taf_locGnss_GetGnssSystemTime() API is triggered for GPS constellation\n");
+        result = taf_locGnss_GetGnssSystemTime(positionSampleRef, TAF_LOCGNSS_LOC_SV_SYSTEM_GPS,
+                                               &systemWeek, &systemTimeOfWeek,
+                                               &systemClkTimeBias, &systemClkTimeBiasUnc);
+        LE_TEST_OK(((LE_OK == result) || (LE_OUT_OF_RANGE == result)), "taf_locGnss_GetGnssSystemTime GPS-LE_OK");
+        if (result == LE_OK)
+        {
+            LE_TEST_INFO("GNSS System Time (GPS): Week %u, TimeOfWeek %" PRIu64 " ms, ClkBias %" PRId64 " ns, ClkBiasUnc %" PRIu64 " ms\n",
+                         systemWeek, systemTimeOfWeek, systemClkTimeBias, systemClkTimeBiasUnc);
+        }
+        else if (result == LE_OUT_OF_RANGE)
+        {
+            LE_TEST_INFO("GNSS System Time (GPS) invalid\n");
+        }
+    }
+
+    //152b.Get GNSS System Time for GALILEO
+    {
+        uint32_t systemWeek = 0;
+        uint64_t systemTimeOfWeek = 0;
+        int64_t systemClkTimeBias = INT64_MAX;
+        uint64_t systemClkTimeBiasUnc = UINT64_MAX;
+
+        LE_TEST_INFO("taf_locGnss_GetGnssSystemTime() API is triggered for GALILEO constellation\n");
+        result = taf_locGnss_GetGnssSystemTime(positionSampleRef, TAF_LOCGNSS_LOC_SV_SYSTEM_GALILEO,
+                                               &systemWeek, &systemTimeOfWeek,
+                                               &systemClkTimeBias, &systemClkTimeBiasUnc);
+        LE_TEST_OK(((LE_OK == result) || (LE_OUT_OF_RANGE == result)), "taf_locGnss_GetGnssSystemTime GALILEO-LE_OK");
+        if (result == LE_OK)
+        {
+            LE_TEST_INFO("GNSS System Time (GALILEO): Week %u, TimeOfWeek %" PRIu64 " ms, ClkBias %" PRId64 " ns, ClkBiasUnc %" PRIu64 " ms\n",
+                         systemWeek, systemTimeOfWeek, systemClkTimeBias, systemClkTimeBiasUnc);
+        }
+    }
+
+    //152c.Get GLONASS System Time
+    {
+        uint8_t gloFourYear = 0;
+        uint16_t gloDays = UINT16_MAX;
+        uint64_t gloTimeOfDay = 0;
+        int64_t gloClkTimeBias = INT64_MAX;
+        uint64_t gloClkTimeBiasUnc = UINT64_MAX;
+
+        LE_TEST_INFO("taf_locGnss_GetGlonassSystemTime() API is triggered\n");
+        result = taf_locGnss_GetGlonassSystemTime(positionSampleRef, &gloFourYear, &gloDays,
+                                                  &gloTimeOfDay, &gloClkTimeBias,
+                                                  &gloClkTimeBiasUnc);
+        LE_TEST_OK(((LE_OK == result) || (LE_OUT_OF_RANGE == result)), "taf_locGnss_GetGlonassSystemTime-LE_OK");
+        if (result == LE_OK)
+        {
+            LE_TEST_INFO("GLONASS System Time: FourYear %u, Days %u, TimeOfDay %" PRIu64 " ms, ClkBias %" PRId64 " ns, ClkBiasUnc %" PRIu64 " ms\n",
+                         gloFourYear, gloDays, gloTimeOfDay, gloClkTimeBias, gloClkTimeBiasUnc);
+        }
+        else if (result == LE_OUT_OF_RANGE)
+        {
+            LE_TEST_INFO("GLONASS System Time invalid\n");
+        }
+    }
+
     //153.Get Satellite Status
     LE_TEST_INFO("taf_locGnss_GetSatellitesStatus is triggered to get satellite status\n");
     result =  taf_locGnss_GetSatellitesStatus(positionSampleRef,

@@ -250,6 +250,10 @@ namespace tafsvc {
         bool baselineLengthValid;
         bool ageCorrectionsValid;
         bool integrityRiskUsedValid;
+        taf_locGnss_GnssSystem_t gnssSystemTimeSrc;
+        bool gnssSystemTimeSrcValid;
+        tafpa::location::taf_pa_location_SystemTimeInfo_t systemTimeInfo;
+        bool systemTimeInfoValid;
         le_dls_Link_t   next;
     }
     taf_locGnss_PositionSample_t;
@@ -761,6 +765,12 @@ namespace tafsvc {
                                           taf_locGnss_Resolution_t* resolutionPtr);
             le_result_t GetDilutionOfPrecision( taf_locGnss_SampleRef_t positionSampleRef, taf_locGnss_DopType_t dopType, uint16_t* dopPtr);
             le_result_t GetGpsTime(taf_locGnss_SampleRef_t positionSampleRef, uint32_t* gpsWeek, uint32_t* gpsTimeOfWeek);
+            le_result_t GetGnssSystemTime(taf_locGnss_SampleRef_t positionSampleRef, taf_locGnss_GnssSystem_t constellation,
+                    uint32_t* systemWeekPtr, uint64_t* systemTimeOfWeekPtr, int64_t* systemClkTimeBiasPtr,
+                    uint64_t* systemClkTimeBiasUncPtr);
+            le_result_t GetGlonassSystemTime(taf_locGnss_SampleRef_t positionSampleRef, uint8_t* gloFourYearPtr,
+                    uint16_t* gloDaysPtr, uint64_t* gloTimeOfDayPtr, int64_t* gloClkTimeBiasPtr,
+                    uint64_t* gloClkTimeBiasUncPtr);
             le_result_t GetLeapSeconds( uint64_t* gpsTime, int32_t* currentLeapSeconds, uint64_t* changeEventTime,int32_t*  nextLeapSeconds);
             le_result_t GetSupportedConstellations(taf_locGnss_ConstellationBitMask_t* constellationMaskPtr);
             le_result_t GetMinElevation( uint8_t*  minElevationPtr);

@@ -491,6 +491,11 @@ void Handler::onDetailedEngineLocationUpdate(taf_pa_location_LocationId clientId
             LocationData->gpsWeek = locationInfo->gpsWeek;
             LocationData->gpsTimeOfWeek = locationInfo->gpsTimeOfWeek;
 
+            LocationData->gnssSystemTimeSrc = (taf_locGnss_GnssSystem_t)locationInfo->sysTime.gnssSystemTimeSrc;
+            LocationData->systemTimeInfo = locationInfo->sysTime.time;
+            LocationData->systemTimeInfoValid = true;
+            LocationData->gnssSystemTimeSrcValid = true;
+
             float value = locationInfo->timeAccuracy;
             if ((value * 1e+6) >= UINT32_MAX)
             {
@@ -1878,6 +1883,10 @@ void taf_locGnss::CopyPositionData
     LastDataPtr->gpsTimeValid = CurrentDataPtr->gpsTimeValid;
     LastDataPtr->gpsWeek = CurrentDataPtr->gpsWeek;
     LastDataPtr->gpsTimeOfWeek = CurrentDataPtr->gpsTimeOfWeek;
+    LastDataPtr->gnssSystemTimeSrcValid = CurrentDataPtr->gnssSystemTimeSrcValid;
+    LastDataPtr->gnssSystemTimeSrc = CurrentDataPtr->gnssSystemTimeSrc;
+    LastDataPtr->systemTimeInfoValid = CurrentDataPtr->systemTimeInfoValid;
+    LastDataPtr->systemTimeInfo = CurrentDataPtr->systemTimeInfo;
     LastDataPtr->timeValid = CurrentDataPtr->timeValid;
     LastDataPtr->dateValid = CurrentDataPtr->dateValid;
     LastDataPtr->year = CurrentDataPtr->year;
@@ -4834,6 +4843,163 @@ le_result_t taf_locGnss::GetGpsTime
     }
 
     return result;
+}
+
+le_result_t taf_locGnss::GetGnssSystemTime
+(
+    taf_locGnss_SampleRef_t posRef,
+    taf_locGnss_GnssSystem_t constellation,
+    uint32_t* systemWeekPtr,
+    uint64_t* systemTimeOfWeekPtr,
+    int64_t* systemClkTimeBiasPtr,
+    uint64_t* systemClkTimeBiasUncPtr
+)
+{
+    le_result_t result = LE_OK;
+    taf_locGnss_PositionSampleRequest_t* posReqPtr = (taf_locGnss_PositionSampleRequest_t*)le_ref_Lookup(PositionSampleMap, posRef);
+
+    TAF_KILL_CLIENT_IF_RET_VAL(((NULL == systemWeekPtr) || (NULL == systemTimeOfWeekPtr) ||
+                                (NULL == systemClkTimeBiasPtr) || (NULL == systemClkTimeBiasUncPtr)), LE_FAULT, "Invalid reference");
+
+    result = CheckValidatePosition(posReqPtr);
+    if (LE_OK != result) {
+        return result;
+    }
+
+    if (!posReqPtr->positionSampleNodePtr->systemTimeInfoValid ||
+        posReqPtr->positionSampleNodePtr->gnssSystemTimeSrc != constellation) {
+        *systemWeekPtr = 0;
+        *systemTimeOfWeekPtr = 0;
+        *systemClkTimeBiasPtr = INT64_MAX;
+        *systemClkTimeBiasUncPtr = UINT64_MAX;
+        return LE_OUT_OF_RANGE;
+    }
+
+    switch (constellation) {
+        case TAF_LOCGNSS_LOC_SV_SYSTEM_GPS:
+        case TAF_LOCGNSS_LOC_SV_SYSTEM_GALILEO:
+        case TAF_LOCGNSS_LOC_SV_SYSTEM_BDS:
+        case TAF_LOCGNSS_LOC_SV_SYSTEM_QZSS:
+        case TAF_LOCGNSS_LOC_SV_SYSTEM_NAVIC:
+        {
+            tafpa::location::taf_pa_location_TimeInfo_t* timeInfoPtr = NULL;
+
+            switch (constellation) {
+                case TAF_LOCGNSS_LOC_SV_SYSTEM_GPS:
+                    timeInfoPtr = &posReqPtr->positionSampleNodePtr->systemTimeInfo.gps;
+                    break;
+                case TAF_LOCGNSS_LOC_SV_SYSTEM_GALILEO:
+                    timeInfoPtr = &posReqPtr->positionSampleNodePtr->systemTimeInfo.gal;
+                    break;
+                case TAF_LOCGNSS_LOC_SV_SYSTEM_BDS:
+                    timeInfoPtr = &posReqPtr->positionSampleNodePtr->systemTimeInfo.bds;
+                    break;
+                case TAF_LOCGNSS_LOC_SV_SYSTEM_QZSS:
+                    timeInfoPtr = &posReqPtr->positionSampleNodePtr->systemTimeInfo.qzss;
+                    break;
+                case TAF_LOCGNSS_LOC_SV_SYSTEM_NAVIC:
+                    timeInfoPtr = &posReqPtr->positionSampleNodePtr->systemTimeInfo.navic;
+                    break;
+                default:
+                    return LE_OUT_OF_RANGE;
+            }
+
+            if (timeInfoPtr != NULL) {
+                const uint32_t GNSS_SYSTEM_TIME_WEEK_VALID = (1 << 0);
+                const uint32_t GNSS_SYSTEM_TIME_WEEK_MS_VALID = (1 << 1);
+                const uint32_t GNSS_SYSTEM_CLK_TIME_BIAS_VALID = (1 << 2);
+                const uint32_t GNSS_SYSTEM_CLK_TIME_BIAS_UNC_VALID = (1 << 3);
+
+                *systemWeekPtr = (timeInfoPtr->validityMask & GNSS_SYSTEM_TIME_WEEK_VALID) ?
+                    timeInfoPtr->systemWeek : 0;
+                *systemTimeOfWeekPtr = (timeInfoPtr->validityMask & GNSS_SYSTEM_TIME_WEEK_MS_VALID) ?
+                    timeInfoPtr->systemMsec : 0;
+                *systemClkTimeBiasPtr = (timeInfoPtr->validityMask & GNSS_SYSTEM_CLK_TIME_BIAS_VALID) ?
+                    (int64_t)(timeInfoPtr->systemClkTimeBias * 1000000.0f) : INT64_MAX;
+                *systemClkTimeBiasUncPtr = (timeInfoPtr->validityMask & GNSS_SYSTEM_CLK_TIME_BIAS_UNC_VALID) ?
+                    (uint64_t)(timeInfoPtr->systemClkTimeUncMs * 1000000.0f) : UINT64_MAX;
+
+                LE_INFO("GetGnssSystemTime: constellation=%d, week=%u, msec=%" PRIu64 ", bias=%f ms, biasUnc=%f ms, validityMask=0x%08x",
+                        constellation, *systemWeekPtr, *systemTimeOfWeekPtr,
+                        (float)timeInfoPtr->systemClkTimeBias, (float)timeInfoPtr->systemClkTimeUncMs,
+                        timeInfoPtr->validityMask);
+
+                result = LE_OK;
+            } else {
+                result = LE_OUT_OF_RANGE;
+            }
+            break;
+        }
+
+        default:
+            *systemWeekPtr = 0;
+            *systemTimeOfWeekPtr = 0;
+            *systemClkTimeBiasPtr = INT64_MAX;
+            *systemClkTimeBiasUncPtr = UINT64_MAX;
+            result = LE_OUT_OF_RANGE;
+            break;
+    }
+
+    return result;
+}
+
+le_result_t taf_locGnss::GetGlonassSystemTime
+(
+    taf_locGnss_SampleRef_t posRef,
+    uint8_t* gloFourYearPtr,
+    uint16_t* gloDaysPtr,
+    uint64_t* gloTimeOfDayPtr,
+    int64_t* gloClkTimeBiasPtr,
+    uint64_t* gloClkTimeBiasUncPtr
+)
+{
+    le_result_t result = LE_OK;
+    taf_locGnss_PositionSampleRequest_t* posReqPtr = (taf_locGnss_PositionSampleRequest_t*)le_ref_Lookup(PositionSampleMap, posRef);
+
+    TAF_KILL_CLIENT_IF_RET_VAL(((NULL == gloFourYearPtr) || (NULL == gloDaysPtr) ||
+                                (NULL == gloTimeOfDayPtr) || (NULL == gloClkTimeBiasPtr) ||
+                                (NULL == gloClkTimeBiasUncPtr)), LE_FAULT, "Invalid reference");
+
+    result = CheckValidatePosition(posReqPtr);
+    if (LE_OK != result) {
+        return result;
+    }
+
+    if (!posReqPtr->positionSampleNodePtr->systemTimeInfoValid ||
+        posReqPtr->positionSampleNodePtr->gnssSystemTimeSrc != TAF_LOCGNSS_LOC_SV_SYSTEM_GLONASS) {
+        *gloFourYearPtr = 0;
+        *gloDaysPtr = UINT16_MAX;
+        *gloTimeOfDayPtr = 0;
+        *gloClkTimeBiasPtr = INT64_MAX;
+        *gloClkTimeBiasUncPtr = UINT64_MAX;
+        return LE_OUT_OF_RANGE;
+    }
+
+    tafpa::location::taf_pa_location_GlonassTimeInfo_t* gloTimeInfoPtr = &posReqPtr->positionSampleNodePtr->systemTimeInfo.glo;
+
+    const uint32_t GNSS_CLO_DAYS_VALID = (1 << 0);
+    const uint32_t GNSS_GLOS_MSEC_VALID = (1 << 1);
+    const uint32_t GNSS_GLO_CLK_TIME_BIAS_VALID = (1 << 2);
+    const uint32_t GNSS_GLO_CLK_TIME_BIAS_UNC_VALID = (1 << 3);
+    const uint32_t GNSS_GLO_FOUR_YEAR_VALID = (1 << 6);
+
+    *gloFourYearPtr = (gloTimeInfoPtr->validityMask & GNSS_GLO_FOUR_YEAR_VALID) ?
+        gloTimeInfoPtr->gloFourYear : 0;
+    *gloDaysPtr = (gloTimeInfoPtr->validityMask & GNSS_CLO_DAYS_VALID) ?
+        gloTimeInfoPtr->gloDays : UINT16_MAX;
+    *gloTimeOfDayPtr = (gloTimeInfoPtr->validityMask & GNSS_GLOS_MSEC_VALID) ?
+        gloTimeInfoPtr->gloMsec : 0;
+    *gloClkTimeBiasPtr = (gloTimeInfoPtr->validityMask & GNSS_GLO_CLK_TIME_BIAS_VALID) ?
+        (int64_t)(gloTimeInfoPtr->gloClkTimeBias * 1000000.0f) : INT64_MAX;
+    *gloClkTimeBiasUncPtr = (gloTimeInfoPtr->validityMask & GNSS_GLO_CLK_TIME_BIAS_UNC_VALID) ?
+        (uint64_t)(gloTimeInfoPtr->gloClkTimeUncMs * 1000000.0f) : UINT64_MAX;
+
+    LE_INFO("GetGlonassSystemTime: fourYear=%u, days=%u, msec=%" PRIu64 ", bias=%f ms, biasUnc=%f ms, validityMask=0x%08x",
+            *gloFourYearPtr, *gloDaysPtr, *gloTimeOfDayPtr,
+            (float)gloTimeInfoPtr->gloClkTimeBias, (float)gloTimeInfoPtr->gloClkTimeUncMs,
+            gloTimeInfoPtr->validityMask);
+
+    return LE_OK;
 }
 
 le_result_t taf_locGnss::SetAcquisitionRate

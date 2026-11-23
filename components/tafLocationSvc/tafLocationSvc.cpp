@@ -1278,6 +1278,60 @@ void taf_locGnss_GetGpsTime
 }
 
 /**
+* FUNCTION     : GetGnssSystemTime
+* DESCRIPTION  : This function gets the GNSS system time for a specified constellation
+* DEPENDECY    :
+* PARAMETERS   :
+* RETURN VALUES: LE_OK on success, LE_FAULT LE_OUT_OF_RANGE on failed
+*/
+void taf_locGnss_GetGnssSystemTime
+(
+    taf_locGnss_ServerCmdRef_t cmdRef,
+    taf_locGnss_SampleRef_t    positionSampleRef,
+    taf_locGnss_GnssSystem_t   constellation
+)
+{
+    auto &gnss = taf_locGnss::GetInstance();
+    uint32_t systemWeek = 0;
+    uint64_t systemTimeOfWeek = 0;
+    int64_t systemClkTimeBias = INT64_MAX;
+    uint64_t systemClkTimeBiasUnc = UINT64_MAX;
+
+    le_result_t res = gnss.GetGnssSystemTime(positionSampleRef, constellation, &systemWeek,
+                                              &systemTimeOfWeek, &systemClkTimeBias,
+                                              &systemClkTimeBiasUnc);
+    taf_locGnss_GetGnssSystemTimeRespond(cmdRef, res, systemWeek, systemTimeOfWeek,
+                                          systemClkTimeBias, systemClkTimeBiasUnc);
+}
+
+/**
+* FUNCTION     : GetGlonassSystemTime
+* DESCRIPTION  : This function gets the GLONASS system time
+* DEPENDECY    :
+* PARAMETERS   :
+* RETURN VALUES: LE_OK on success, LE_FAULT LE_OUT_OF_RANGE on failed
+*/
+void taf_locGnss_GetGlonassSystemTime
+(
+    taf_locGnss_ServerCmdRef_t cmdRef,
+    taf_locGnss_SampleRef_t    positionSampleRef
+)
+{
+    auto &gnss = taf_locGnss::GetInstance();
+    uint8_t gloFourYear = 0;
+    uint16_t gloDays = UINT16_MAX;
+    uint64_t gloTimeOfDay = 0;
+    int64_t gloClkTimeBias = INT64_MAX;
+    uint64_t gloClkTimeBiasUnc = UINT64_MAX;
+
+    le_result_t res = gnss.GetGlonassSystemTime(positionSampleRef, &gloFourYear, &gloDays,
+                                                 &gloTimeOfDay, &gloClkTimeBias,
+                                                 &gloClkTimeBiasUnc);
+    taf_locGnss_GetGlonassSystemTimeRespond(cmdRef, res, gloFourYear, gloDays, gloTimeOfDay,
+                                             gloClkTimeBias, gloClkTimeBiasUnc);
+}
+
+/**
 * FUNCTION     : SetAcquisitionRate
 * DESCRIPTION  : This function sets the GNSS device acquisition rate
 * DEPENDECY    :

@@ -9428,19 +9428,16 @@ void taf_locGnss::InjectMerkleData
     cPtr->cmdRef     = cmdRef;
     cPtr->sessionRef = taf_locGnss_GetClientSessionRef();
 
-    size_t pathLen = strnlen(merkleTreeFilePath,
-                             sizeof(cPtr->params.injectMerkle.merkleTreeFilePath));
-    if (pathLen >= sizeof(cPtr->params.injectMerkle.merkleTreeFilePath))
+    if (le_utf8_Copy(cPtr->params.injectMerkle.merkleTreeFilePath,
+                      merkleTreeFilePath,
+                      sizeof(cPtr->params.injectMerkle.merkleTreeFilePath),
+                      NULL) != LE_OK)
     {
-        LE_ERROR("InjectMerkleTreeInformationByPath: path too long (%zu)", pathLen);
+        LE_ERROR("InjectMerkleTreeInformationByPath: path too long or invalid");
         taf_locGnss_InjectMerkleTreeInformationByPathRespond(cmdRef, LE_OVERFLOW);
         le_mem_Release(cPtr);
         return;
     }
-
-    memcpy(cPtr->params.injectMerkle.merkleTreeFilePath,
-            merkleTreeFilePath,
-            sizeof(cPtr->params.injectMerkle.merkleTreeFilePath));
 
     LE_INFO("InjectMerkleTreeInformationByPath: queuing to worker, path=%s",
             cPtr->params.injectMerkle.merkleTreeFilePath);
